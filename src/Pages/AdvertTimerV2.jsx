@@ -5,13 +5,16 @@ import './AdvertTimer.css';
 const DEFAULT_SECONDS = 12 * 60;
 const WARNING_SECONDS = 8 * 60;
 
-function scheduleBeep(context, at, duration) {
+function playBeep(context, duration) {
+  if (!context) return;
+  const at = context.currentTime;
   const tone = context.createOscillator();
   const volume = context.createGain();
   tone.frequency.value = 880;
   volume.gain.setValueAtTime(0, at);
-  volume.gain.linearRampToValueAtTime(0.3, at + 0.01);
-  volume.gain.exponentialRampToValueAtTime(0.001, at + duration);
+  volume.gain.linearRampToValueAtTime(0.85, at + 0.01);
+  volume.gain.setValueAtTime(0.85, at + duration - 0.05);
+  volume.gain.linearRampToValueAtTime(0, at + duration);
   tone.connect(volume).connect(context.destination);
   tone.start(at);
   tone.stop(at + duration);
@@ -24,8 +27,7 @@ export default function AdvertTimerV2() {
   const [customSeconds, setCustomSeconds] = useState("");
   const [showCustomInput, setShowCustomInput] = useState(false);
 
-  const requestRef = React.useRef();
-  const startTimeRef = React.useRef(null);
+  const deadlineRef = React.useRef(0);
   const totalTimeMsRef = React.useRef(DEFAULT_SECONDS * 1000);
   const timeLeftMsRef = React.useRef(DEFAULT_SECONDS * 1000);
   const audioRef = React.useRef(null);
@@ -36,56 +38,58 @@ export default function AdvertTimerV2() {
   const [smoothProgress, setSmoothProgress] = useState(1);
   const [displaySeconds, setDisplaySeconds] = useState(DEFAULT_SECONDS);
 
-  const updateTimer = (timestamp) => {
-    if (!startTimeRef.current) startTimeRef.current = timestamp;
-    const elapsed = timestamp - startTimeRef.current;
-    
-    let newTimeLeftMs = timeLeftMsRef.current - elapsed;
-    if (newTimeLeftMs <= 0) {
-      newTimeLeftMs = 0;
-      timeLeftMsRef.current = 0;
+  // Use the same deadline for the digits and sound. The audio clock can drift
+  // over several minutes, so only start the tone when we cross the threshold.
+  const updateTimer = React.useCallback(() => {
+    const previous = timeLeftMsRef.current;
+    const remaining = Math.max(0, deadlineRef.current - performance.now());
+    const warningAt = totalTimeMsRef.current - WARNING_SECONDS * 1000;
+    timeLeftMsRef.current = remaining;
+    setSmoothProgress(remaining / totalTimeMsRef.current);
+    setDisplaySeconds(Math.ceil(remaining / 1000));
+
+    if (previous > 0 && remaining === 0) {
       setIsRunning(false);
+      playBeep(audioRef.current, 1.5);
+    } else if (previous > warningAt && remaining <= warningAt) {
+      playBeep(audioRef.current, 0.9);
     }
-
-    const currentTotalMs = totalTimeMsRef.current;
-    const currentProgress = currentTotalMs > 0 ? (newTimeLeftMs / currentTotalMs) : 0;
-    
-    setSmoothProgress(currentProgress);
-    setDisplaySeconds(Math.ceil(newTimeLeftMs / 1000));
-
-    if (newTimeLeftMs > 0) {
-      startTimeRef.current = timestamp;
-      timeLeftMsRef.current = newTimeLeftMs;
-      requestRef.current = requestAnimationFrame(updateTimer);
-    }
-  };
+    return remaining;
+  }, []);
 
   useEffect(() => {
-    if (isRunning) {
-      startTimeRef.current = performance.now();
-      requestRef.current = requestAnimationFrame(updateTimer);
-    } else {
-      cancelAnimationFrame(requestRef.current);
-    }
-    return () => cancelAnimationFrame(requestRef.current);
-  }, [isRunning]);
+    if (!isRunning) return;
+    let frame;
+    let timeout;
+    const animate = () => {
+      if (updateTimer() > 0) frame = requestAnimationFrame(animate);
+    };
+    // Wake at each alert even if the browser has paused animation frames.
+    const wakeAtAlert = () => {
+      const remaining = updateTimer();
+      if (!remaining) return;
+      const warningAt = totalTimeMsRef.current - WARNING_SECONDS * 1000;
+      const next = remaining > warningAt && warningAt > 0 ? warningAt : 0;
+      timeout = setTimeout(wakeAtAlert, Math.ceil(remaining - next));
+    };
+    wakeAtAlert();
+    frame = requestAnimationFrame(animate);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timeout);
+    };
+  }, [isRunning, updateTimer]);
 
   const toggleTimer = () => {
     if (isRunning) {
-      audioRef.current?.suspend();
+      updateTimer();
     } else {
       if (timeLeftMsRef.current === 0) resetTimer(totalTime);
-      // Schedule on the audio clock so alerts also work when animation frames pause.
       if (!audioRef.current && window.AudioContext) {
-        const context = new AudioContext();
-        audioRef.current = context;
-        const start = context.currentTime;
-        if (totalTime > WARNING_SECONDS) {
-          scheduleBeep(context, start + WARNING_SECONDS, 0.55);
-        }
-        scheduleBeep(context, start + totalTime, 1.25);
+        audioRef.current = new AudioContext({ latencyHint: 'interactive' });
       }
       audioRef.current?.resume();
+      deadlineRef.current = performance.now() + timeLeftMsRef.current;
     }
     setIsRunning(!isRunning);
   };
