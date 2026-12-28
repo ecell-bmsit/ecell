@@ -157,8 +157,9 @@ function App() {
 
   const isSpl3 = readyLocation.pathname === "/events/spl3" || readyLocation.pathname === "/spl3";
   const darkByDefaultRoutes = ["/gallery", "/team", "/recap", "/alumni", "/build-your-idea"];
-  const isTeamPage = readyLocation.pathname === "/team";
-  const isLightMode = !isTeamPage && (themePreference
+  const hasFixedDarkTheme = readyLocation.pathname === "/team" ||
+    /^\/event\/timer2\/*$/i.test(readyLocation.pathname);
+  const isLightMode = !hasFixedDarkTheme && (themePreference
     ? themePreference === "light"
     : !darkByDefaultRoutes.includes(readyLocation.pathname));
 
@@ -297,7 +298,7 @@ function App() {
               </Suspense>
             )}
           </AnimatePresence>
-          {!loading && !isSpl3 && location.pathname !== "/recap" && location.pathname !== "/team" && (
+          {!loading && !isSpl3 && location.pathname !== "/recap" && !hasFixedDarkTheme && (
             <button
               type="button"
               role="switch"
