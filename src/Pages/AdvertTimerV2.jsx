@@ -184,7 +184,7 @@ export default function AdvertTimerV2() {
       <div className="nav-pill">
         <div className="nav-brand">
           <span className="brand-dot"></span>
-          ADVERT 3.0
+          CODERED'26
         </div>
         
         <div className="nav-items">
@@ -319,7 +319,7 @@ export default function AdvertTimerV2() {
           <div className="time-value">
             {formatTime(displaySeconds)}
           </div>
-          <h2 className="timer-main-label">ADVERT 3.0</h2>
+          <h2 className="timer-main-label">CODERED'26</h2>
         </div>
       </div>
     </div>
