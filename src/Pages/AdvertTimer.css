@@ -355,7 +355,7 @@
 
 .advert-timer-v2 .time-value {
   color: var(--theme-color);
-  text-shadow: 0 0 0.35em #ed202433;
+  text-shadow: 0 0 0.35em color-mix(in srgb, currentColor 20%, transparent);
 }
 
 .advert-timer-v2 .nav-pill,

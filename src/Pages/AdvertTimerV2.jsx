@@ -126,6 +126,10 @@ export default function AdvertTimerV2() {
   };
 
   const progress = smoothProgress;
+  const elapsedSeconds = totalTime - displaySeconds;
+  const timerColor = elapsedSeconds >= WARNING_SECONDS
+    ? "#ed2024"
+    : elapsedSeconds >= WARNING_SECONDS / 2 ? "#eab308" : "#22c55e";
 
   // SVG calculations
   const cx = 500;
@@ -261,7 +265,7 @@ export default function AdvertTimerV2() {
         
       </div>
 
-      <div className="timer-container">
+      <div className="timer-container" style={{ "--theme-color": timerColor }}>
         <svg viewBox="0 0 1000 500" className="timer-svg">
           <defs>
             <filter id="arc-glow-v2" x="-20%" y="-20%" width="140%" height="140%">
