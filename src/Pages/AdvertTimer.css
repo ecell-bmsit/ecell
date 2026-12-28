@@ -344,8 +344,55 @@
   font-family: var(--font-body);
 }
 
+.advert-timer-v2 {
+  --theme-color: #ed2024;
+  background-color: #101010;
+}
+
+.advert-timer-v2 .dither-bg {
+  opacity: 0.32;
+}
+
+.advert-timer-v2 .time-value {
+  color: var(--theme-color);
+  text-shadow: 0 0 0.35em #ed202433;
+}
+
+.advert-timer-v2 .nav-pill,
+.advert-timer-v2 .nav-custom-input {
+  border-color: #ed202455;
+}
+
+.advert-timer-v2 .nav-item:hover,
+.advert-timer-v2 .nav-item.active {
+  background: #6b0e12;
+}
+
+.advert-timer-v2 .nav-action {
+  background: var(--theme-color);
+  border-color: var(--theme-color);
+  color: #000;
+}
+
+.advert-timer-v2 .nav-action:hover {
+  background: #ff4549;
+  box-shadow: 0 0 16px #ed202455;
+}
+
 /* Responsive adjustments */
 @media (max-width: 768px) {
+  .advert-timer-v2 .nav-pill {
+    flex-wrap: wrap;
+    border-radius: 20px;
+  }
+
+  .advert-timer-v2 .nav-items {
+    order: 1;
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
   .nav-pill {
     top: 16px;
     padding: 4px;

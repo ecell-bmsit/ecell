@@ -2,9 +2,23 @@ import React, { useState, useEffect } from 'react';
 import Dither from '../components/Dither';
 import './AdvertTimer.css';
 
+const DEFAULT_SECONDS = 12 * 60;
+const WARNING_SECONDS = 8 * 60;
+
+function scheduleBeep(context, at, duration) {
+  const tone = context.createOscillator();
+  const volume = context.createGain();
+  tone.frequency.value = 880;
+  volume.gain.setValueAtTime(0, at);
+  volume.gain.linearRampToValueAtTime(0.3, at + 0.01);
+  volume.gain.exponentialRampToValueAtTime(0.001, at + duration);
+  tone.connect(volume).connect(context.destination);
+  tone.start(at);
+  tone.stop(at + duration);
+}
+
 export default function AdvertTimerV2() {
-  const [totalTime, setTotalTime] = useState(5 * 60); // Default 5 mins
-  const [timeLeft, setTimeLeft] = useState(5 * 60);
+  const [totalTime, setTotalTime] = useState(DEFAULT_SECONDS);
   const [isRunning, setIsRunning] = useState(false);
   const [customMinutes, setCustomMinutes] = useState("");
   const [customSeconds, setCustomSeconds] = useState("");
@@ -12,12 +26,15 @@ export default function AdvertTimerV2() {
 
   const requestRef = React.useRef();
   const startTimeRef = React.useRef(null);
-  const totalTimeMsRef = React.useRef(5 * 60 * 1000);
-  const timeLeftMsRef = React.useRef(5 * 60 * 1000);
+  const totalTimeMsRef = React.useRef(DEFAULT_SECONDS * 1000);
+  const timeLeftMsRef = React.useRef(DEFAULT_SECONDS * 1000);
+  const audioRef = React.useRef(null);
+
+  useEffect(() => () => { audioRef.current?.close(); }, []);
 
   // We keep a separate state for the UI updates so the arc can be ultra smooth
   const [smoothProgress, setSmoothProgress] = useState(1);
-  const [displaySeconds, setDisplaySeconds] = useState(5 * 60);
+  const [displaySeconds, setDisplaySeconds] = useState(DEFAULT_SECONDS);
 
   const updateTimer = (timestamp) => {
     if (!startTimeRef.current) startTimeRef.current = timestamp;
@@ -26,6 +43,7 @@ export default function AdvertTimerV2() {
     let newTimeLeftMs = timeLeftMsRef.current - elapsed;
     if (newTimeLeftMs <= 0) {
       newTimeLeftMs = 0;
+      timeLeftMsRef.current = 0;
       setIsRunning(false);
     }
 
@@ -52,9 +70,29 @@ export default function AdvertTimerV2() {
     return () => cancelAnimationFrame(requestRef.current);
   }, [isRunning]);
 
-  const toggleTimer = () => setIsRunning(!isRunning);
+  const toggleTimer = () => {
+    if (isRunning) {
+      audioRef.current?.suspend();
+    } else {
+      if (timeLeftMsRef.current === 0) resetTimer(totalTime);
+      // Schedule on the audio clock so alerts also work when animation frames pause.
+      if (!audioRef.current && window.AudioContext) {
+        const context = new AudioContext();
+        audioRef.current = context;
+        const start = context.currentTime;
+        if (totalTime > WARNING_SECONDS) {
+          scheduleBeep(context, start + WARNING_SECONDS, 0.55);
+        }
+        scheduleBeep(context, start + totalTime, 1.25);
+      }
+      audioRef.current?.resume();
+    }
+    setIsRunning(!isRunning);
+  };
 
   const resetTimer = (totalSeconds) => {
+    audioRef.current?.close();
+    audioRef.current = null;
     const ms = totalSeconds * 1000;
     totalTimeMsRef.current = ms;
     timeLeftMsRef.current = ms;
@@ -84,14 +122,6 @@ export default function AdvertTimerV2() {
   };
 
   const progress = smoothProgress;
-
-  // Theme configuration: Solid white monochrome look
-  const themeColor = "#ffffff";
-  const glowColor = "rgba(255, 255, 255, 0.15)";
-  const auroraColor = "rgba(255, 255, 255, 0.2)";
-  const btnGlowColor = "rgba(255, 255, 255, 0.15)";
-  const btnGlowHover = "rgba(255, 255, 255, 0.3)";
-  const topGradient = "none";
 
   // SVG calculations
   const cx = 500;
@@ -134,21 +164,11 @@ export default function AdvertTimerV2() {
   }
 
   return (
-    <div 
-      className="advert-timer-page" 
-      style={{
-        "--theme-color": themeColor,
-        "--glow-color": glowColor,
-        "--aurora-color": auroraColor,
-        "--btn-glow-color": btnGlowColor,
-        "--btn-glow-hover": btnGlowHover,
-        "--top-gradient": topGradient
-      }}
-    >
+    <div className="advert-timer-page advert-timer-v2">
       {/* Retro Dither Background */}
       <div className="dither-bg">
         <Dither
-          waveColor={[0.4, 0.4, 0.4]}
+          waveColor={[0.4, 0.02, 0.02]}
           disableAnimation={false}
           enableMouseInteraction={true}
           mouseRadius={0.3}
@@ -185,6 +205,12 @@ export default function AdvertTimerV2() {
             onClick={() => resetTimer(5 * 60)}
           >
             5 Min
+          </button>
+          <button
+            className={`nav-item ${totalTime === DEFAULT_SECONDS ? 'active' : ''}`}
+            onClick={() => resetTimer(DEFAULT_SECONDS)}
+          >
+            12 Min
           </button>
           
           {showCustomInput ? (
@@ -248,7 +274,7 @@ export default function AdvertTimerV2() {
           <path 
             d="M 0 500 A 512.5 512.5 0 0 1 1000 500"
             fill="none" 
-            stroke="#141414" 
+            stroke="#301315"
             strokeWidth={strokeWidth}
           />
 
@@ -281,7 +307,7 @@ export default function AdvertTimerV2() {
               y1={tick.y1} 
               x2={tick.x2} 
               y2={tick.y2}
-              stroke={tick.isActive ? "rgba(255, 255, 255, 0.35)" : "#222222"} 
+              stroke={tick.isActive ? "var(--theme-color)" : "#6b0e12"}
               strokeWidth="1.5"
               style={{ transition: 'stroke 0.5s ease' }}
             />
