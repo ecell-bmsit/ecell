@@ -259,6 +259,9 @@ export default function AdvertTimerV2() {
         <button className="nav-action" onClick={toggleTimer}>
           {isRunning ? 'Pause' : 'Start Timer'}
         </button>
+        <button className="nav-action" onClick={() => resetTimer(totalTime)}>
+          Reset
+        </button>
       </div>
 
       <div className="content-container">
